@@ -536,9 +536,16 @@
   function priceHTML(n) {
     return '<span class="num" dir="ltr">' + fmtNum(n) + '</span> دج';
   }
-  // Commission is part of the customer's total: +500 DZD fixed on every product on this page.
-  // data-product-price is the BEFORE price; the +500 is always shown on the card.
+  // Commission is part of the customer's total: +500 DZD generally, shown on the card.
+  // Approved exceptions (Karim, 12 Dec 2026): Pack 2 LED 6734 = +300, Strobe 6731 = +450.
+  // data-product-price is the BEFORE price; the commission is always shown on the card.
   function commissionFor(card) {
+    if (card && card.querySelector) {
+      var btn = card.querySelector('[data-product-id]');
+      var pid = btn ? String(btn.dataset.productId || '') : '';
+      if (pid === '6734') return 300;
+      if (pid === '6731') return 450;
+    }
     return 500;
   }
   function finalPriceNum(card, beforeNum) {
