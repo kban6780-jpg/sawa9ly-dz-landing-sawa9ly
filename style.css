@@ -232,9 +232,10 @@ body:has(.sticky-cta){padding-bottom:76px}
 
 /* ===== In-page product order view ===== */
 .order-product-view{text-align:center;margin-bottom:12px}
-.order-img{width:100%;max-width:320px;aspect-ratio:1/1;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:#f3efe9}
+.order-img{width:100%;max-width:260px;aspect-ratio:1/1;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:#f3efe9}
 .order-product-title{font-size:19px;font-weight:900;margin-top:10px}
 .order-product-price{font-size:20px;font-weight:900;color:var(--red)}
+.order-product-commission{font-size:14px;font-weight:700;color:#40513a;margin-top:4px}
 
 /* ===== Facebook IAB helper (shows only in FB/IG in-app browser) ===== */
 .iab-notice{position:sticky;top:0;z-index:70;background:#fff7e6;border-bottom:1px solid #ffe1a8;padding:10px 14px;font-size:13px;font-weight:700;color:#6b4d00;display:flex;gap:10px;align-items:center;flex-wrap:wrap}

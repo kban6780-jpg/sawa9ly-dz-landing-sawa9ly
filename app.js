@@ -129,13 +129,9 @@
   if (stickyClose) stickyClose.addEventListener('click', function () { dismissed = true; sticky.hidden = true; });
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
-  // In-page product + order form for Sawa9ly (fallback inside this page):
-  // Sawa9ly buttons first try to open the Sawa9ly app directly; when the app
-  // is not installed, this form shows (image, name, price) + order form
-  // (full name, phone, optional second phone, wilaya, commune), then success.
-  // The Sawa9ly product URL with r=114725 is kept in the saved order record
-  // for tracking. La Casa buttons keep their plain direct links and are not
-  // intercepted here.
+  // Product-specific ?order=<id> links prefill this in-page form for Sawa9ly and La Casa.
+  // The form shows image, name, final price and commission, then collects only
+  // the customer's name, phone, wilaya and commune.
   var orderModal = document.getElementById('order-fallback');
   var orderForm = document.getElementById('order-form');
   var orderName = document.getElementById('order-name');
@@ -149,6 +145,8 @@
   var orderImg = document.getElementById('order-img');
   var orderProductTitle = document.getElementById('order-product-title');
   var orderProductPrice = document.getElementById('order-product-price');
+  var orderProductCommission = document.getElementById('order-product-commission');
+  var orderCard = orderModal ? orderModal.querySelector('.order-card') : null;
   var selectedProduct = { name: '', price: '', url: '', id: '', img: '' };
 
   /* ===== Wilaya -> communes (Karim #5): commune select depends on wilaya ===== */
@@ -300,12 +298,54 @@
   function orderSbStatusEl() { return document.getElementById('order-sb-status'); }
 
 
+  function renderOrderProductSummary() {
+    var p = selectedProduct || {};
+    var unitPrice = Number(p.priceNum) || parsePrice(p.price || '');
+    var qty = p.cartMode ? 1 : (singleQty || 1);
+    var total = unitPrice * qty;
+    if (orderProductPrice) {
+      orderProductPrice.textContent = (qty > 1 ? 'السعر النهائي للكمية: ' : 'السعر النهائي: ') + fmtNum(total) + ' دج';
+    }
+    if (!orderProductCommission) return;
+    if (p.cartMode && Array.isArray(p.items)) {
+      var cartCommission = p.items.reduce(function (sum, item) {
+        return sum + (Number(item.commission) || 0) * (Number(item.qty) || 0);
+      }, 0);
+      orderProductCommission.hidden = false;
+      orderProductCommission.textContent = 'العمولة المشمولة في المجموع: ' + fmtNum(cartCommission) + ' دج';
+    } else if (p.commission !== undefined && p.commission !== null) {
+      var commission = Number(p.commission) || 0;
+      orderProductCommission.hidden = false;
+      orderProductCommission.textContent = 'العمولة المشمولة: ' + fmtNum(commission) + ' دج لكل قطعة' + (qty > 1 ? ' · المجموع ' + fmtNum(commission * qty) + ' دج' : '');
+    } else {
+      orderProductCommission.hidden = true;
+      orderProductCommission.textContent = '';
+    }
+  }
+
+  function productFromOrderButton(link, card, fromDeepLink) {
+    var imgEl = card ? card.querySelector('img') : null;
+    var beforeNum = parsePrice(link.dataset.productPrice || '');
+    var finalNum = finalPriceNum(card, beforeNum);
+    var store = link.dataset.store || '';
+    return {
+      name: link.dataset.productName || (card && card.querySelector('h3') ? card.querySelector('h3').textContent.trim() : ''),
+      price: fmtNum(finalNum) + ' دج',
+      priceNum: finalNum,
+      beforeNum: beforeNum,
+      commission: commissionFor(card),
+      url: (store === 'sawa9ly' && !fromDeepLink) ? '' : (link.dataset.extUrl || link.href),
+      id: link.dataset.productId || '',
+      img: imgEl ? (imgEl.currentSrc || imgEl.src || imgEl.dataset.src || '') : ''
+    };
+  }
+
   function showProductOrder(product) {
     if (!orderModal) return;
     selectedProduct = product || { name: '', price: '', url: '', id: '', img: '' };
     if (orderImg && selectedProduct.img) { orderImg.src = selectedProduct.img; orderImg.alt = selectedProduct.name || ''; }
     if (orderProductTitle) orderProductTitle.textContent = selectedProduct.name || '';
-    if (orderProductPrice) orderProductPrice.textContent = selectedProduct.price || '';
+    renderOrderProductSummary();
     orderSuccess.hidden = true;
     var waBtnAtShow = document.getElementById('order-wa-btn');
     if (waBtnAtShow) waBtnAtShow.hidden = true;
@@ -314,8 +354,9 @@
     updateCommuneOptions('');
     if (orderError) orderError.hidden = true;
     orderModal.hidden = false;
+    if (orderCard) orderCard.scrollTop = 0;
+    if (orderModal) orderModal.scrollTop = 0;
     document.body.style.overflow = 'hidden';
-    if (orderName) setTimeout(function () { orderName.focus(); }, 50);
   }
 
   function hideOrderFallback() {
@@ -326,34 +367,13 @@
 
   document.querySelectorAll('.order-btn').forEach(function (link) {
     var store = link.dataset.store || '';
-    // Karim's rule (11 Dec 2026): the Sawa9ly "اطلب الآن" button opens the
-    // in-page order form directly (product preselected on this page only) —
-    // never the Sawa9ly app, no deep link, no referral app behavior.
-    // The order is saved to Supabase public.orders exactly as before
-    // (total after commission +500 DZD fixed, always visible on the card).
-    // La Casa keeps its plain direct link and is not intercepted here.
-    // Dedicated company page: every order button opens the in-page form (no app deep link, #6 not implemented).
+    if (store !== 'sawa9ly' && store !== 'lacasa') return;
     link.addEventListener('click', function (event) {
-      // Stay on this page: open the in-page order form with the product
-      // preselected. No navigation to sawa9ly.app or any app deep link.
       event.preventDefault();
       event.stopPropagation();
       var card = link.closest('.card');
-      var imgEl = card ? card.querySelector('img') : null;
-      var beforeNum = parsePrice(link.dataset.productPrice || '');
-      var finalNum = finalPriceNum(card, beforeNum);
-      var product = {
-        name: link.dataset.productName || (card && card.querySelector('h3') ? card.querySelector('h3').textContent.trim() : ''),
-        price: fmtNum(finalNum) + ' دج',
-        priceNum: finalNum,
-        beforeNum: beforeNum,
-        commission: commissionFor(card),
-        url: '', // no external product link: form lives on this page
-        id: link.dataset.productId || '',
-        img: imgEl ? imgEl.src : ''
-      };
-      // v25: straight to the in-page form with the product preselected.
-      showProductOrder(product);
+      if (!card) return;
+      showProductOrder(productFromOrderButton(link, card, false));
     });
   });
 
@@ -477,12 +497,7 @@
       if (found) return;
       var btn = card.querySelector('.order-btn');
       var pid = btn ? (btn.dataset.productId || '') : '';
-      var store = btn ? (btn.dataset.store || '') : '';
       if (pid && pid === wanted) found = card;
-      else if (store === 'lacasa') {
-        var slug = (card.dataset.name || '').replace(/\s+/g, '-').toLowerCase();
-        if (slug.indexOf(wanted.toLowerCase()) !== -1) found = card;
-      }
     });
     return found;
   }
@@ -504,26 +519,8 @@
     var btn = card.querySelector('.order-btn');
     if (!btn) return;
     var store = btn.dataset.store || '';
-    if (store === 'sawa9ly' || store === 'lacasa' || store === 'saf9adz') {
-      var imgEl = card.querySelector('img');
-      var dlBeforeNum = parsePrice(btn.dataset.productPrice || '');
-      var dlFinalNum = finalPriceNum(card, dlBeforeNum);
-      showProductOrder({
-        name: btn.dataset.productName || (card.querySelector('h3') ? card.querySelector('h3').textContent.trim() : ''),
-        price: fmtNum(dlFinalNum) + ' دج',
-        priceNum: dlFinalNum,
-        beforeNum: dlBeforeNum,
-        commission: commissionFor(card),
-        url: btn.href,
-        id: btn.dataset.productId || key,
-        img: imgEl ? imgEl.src : ''
-      });
-    } else {
-      // La Casa: highlight the card; its order form lives on casadalgerie.com
-      card.classList.add('flash');
-      setTimeout(function () { card.classList.remove('flash'); }, 4000);
-      btn.focus && btn.focus();
-    }
+    if (store !== 'sawa9ly' && store !== 'lacasa') return;
+    showProductOrder(productFromOrderButton(btn, card, true));
   }
 
   // Run on load and if hash changes (same-tab navigation, no reload needed)
@@ -707,9 +704,7 @@
   function setSingleQty(v) {
     singleQty = Math.max(1, Math.min(10, v));
     if (orderQtyVal) orderQtyVal.textContent = String(singleQty);
-    if (selectedProduct && selectedProduct.priceNum) {
-      if (orderProductPrice) orderProductPrice.innerHTML = priceHTML(selectedProduct.priceNum) + ' × ' + singleQty + ' = ' + priceHTML(selectedProduct.priceNum * singleQty);
-    }
+    if (selectedProduct) renderOrderProductSummary();
   }
   if (orderQtyMinus) orderQtyMinus.addEventListener('click', function () { setSingleQty(singleQty - 1); });
   if (orderQtyPlus) orderQtyPlus.addEventListener('click', function () { setSingleQty(singleQty + 1); });
@@ -727,14 +722,15 @@
     if (!orderModal) return;
     if (orderImg && selectedProduct.img) { orderImg.src = selectedProduct.img; orderImg.alt = selectedProduct.name || ''; }
     if (orderProductTitle) orderProductTitle.textContent = selectedProduct.name || '';
-    if (orderProductPrice) orderProductPrice.textContent = selectedProduct.price || '';
+    renderOrderProductSummary();
     orderSuccess.hidden = true;
     orderForm.hidden = false;
     orderForm.reset();
     if (orderError) orderError.hidden = true;
     orderModal.hidden = false;
+    if (orderCard) orderCard.scrollTop = 0;
+    if (orderModal) orderModal.scrollTop = 0;
     document.body.style.overflow = 'hidden';
-    if (orderName) setTimeout(function () { orderName.focus(); }, 50);
   };
 
   // Cart checkout: one order with all items
