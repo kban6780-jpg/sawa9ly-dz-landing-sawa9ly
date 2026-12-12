@@ -354,6 +354,7 @@
     updateCommuneOptions('');
     if (orderError) orderError.hidden = true;
     orderModal.hidden = false;
+    try { orderModal.style.display = 'flex'; } catch (e) {}
     if (orderCard) orderCard.scrollTop = 0;
     if (orderModal) orderModal.scrollTop = 0;
     document.body.style.overflow = 'hidden';
@@ -362,6 +363,9 @@
   function hideOrderFallback() {
     if (!orderModal) return;
     orderModal.hidden = true;
+    try { orderModal.style.display = ''; } catch (e) {}
+    try { window.sessionStorage.removeItem('sawa9ly_order_id'); } catch (e) {}
+    deepLinkUserClosed = true;
     document.body.style.overflow = '';
   }
 
@@ -492,19 +496,26 @@
   function findCardById(id) {
     var wanted = String(id || '').trim();
     if (!wanted) return null;
+    try { wanted = decodeURIComponent(wanted); } catch (e) {}
     var found = null;
     document.querySelectorAll('.card').forEach(function (card) {
       if (found) return;
       var btn = card.querySelector('.order-btn');
       var pid = btn ? (btn.dataset.productId || '') : '';
-      if (pid && pid === wanted) found = card;
+      if (pid && pid === wanted) { found = card; return; }
+      if (pid && pid.toLowerCase() === wanted.toLowerCase()) { found = card; return; }
+      var slug = (card.dataset.name || '').replace(/\s+/g, '-').toLowerCase();
+      if (slug && slug.indexOf(wanted.toLowerCase()) !== -1) found = card;
     });
     return found;
   }
 
   function openDeepLink() {
-    var params = new URLSearchParams(window.location.search);
-    var key = params.get('order') || params.get('product') || params.get('p') || '';
+    var params = null;
+    try { params = new URLSearchParams(window.location.search); } catch (e) { params = null; }
+    var key = params ? (params.get('order') || params.get('product') || params.get('p') || '') : '';
+    if (!key && window.__sawaOrderId) key = String(window.__sawaOrderId);
+    if (!key) { try { key = window.sessionStorage.getItem('sawa9ly_order_id') || ''; } catch (e) { key = ''; } }
     if (!key && window.location.hash) {
       key = window.location.hash.replace(/^#/, '').replace(/^(product-|order-)/, '');
     }
@@ -520,16 +531,49 @@
     if (!btn) return;
     var store = btn.dataset.store || '';
     if (store !== 'sawa9ly' && store !== 'lacasa') return;
-    showProductOrder(productFromOrderButton(btn, card, true));
+    try {
+      showProductOrder(productFromOrderButton(btn, card, true));
+    } catch (e) {
+      var imgEl2 = card.querySelector('img');
+      showProductOrder({
+        name: btn.dataset.productName || '',
+        price: btn.dataset.productPrice || '',
+        priceNum: parsePrice(btn.dataset.productPrice || ''),
+        beforeNum: parsePrice(btn.dataset.productPrice || ''),
+        commission: 500,
+        url: btn.href || '',
+        id: btn.dataset.productId || key,
+        img: imgEl2 ? (imgEl2.currentSrc || imgEl2.src || '') : ''
+      });
+    }
   }
 
-  // Run on load and if hash changes (same-tab navigation, no reload needed)
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { setTimeout(openDeepLink, 300); });
-  } else {
-    setTimeout(openDeepLink, 300);
+  // Run on load and if hash changes (same-tab navigation, no reload needed).
+  // Facebook's in-app browser can delay timers/DOMContentLoaded and may restore
+  // the page from cache, so retry briefly until the form is actually open
+  // instead of relying on a single 300ms shot.
+  var deepLinkUserClosed = false;
+  var deepLinkTries = 0;
+  function tryOpenDeepLink() {
+    if (deepLinkUserClosed) return;
+    try {
+      if (orderModal && !orderModal.hidden) return;
+      openDeepLink();
+      if (orderModal && !orderModal.hidden) return;
+    } catch (e) {}
+    deepLinkTries++;
+    if (deepLinkTries < 24) setTimeout(tryOpenDeepLink, 250);
   }
-  window.addEventListener('hashchange', openDeepLink);
+  function scheduleDeepLink() { deepLinkTries = 0; setTimeout(tryOpenDeepLink, 120); }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleDeepLink);
+  } else {
+    scheduleDeepLink();
+  }
+  document.addEventListener('DOMContentLoaded', scheduleDeepLink);
+  window.addEventListener('load', scheduleDeepLink);
+  window.addEventListener('pageshow', scheduleDeepLink);
+  window.addEventListener('hashchange', function () { deepLinkUserClosed = false; deepLinkTries = 0; tryOpenDeepLink(); });
 
   /* ===== السلة: أضف للسلة + اختيار الكمية (1,2,3...) + طلب واحد بأكثر من منتج ===== */
   var CART_KEY = 'sawa9ly_cart';
@@ -728,6 +772,7 @@
     orderForm.reset();
     if (orderError) orderError.hidden = true;
     orderModal.hidden = false;
+    try { orderModal.style.display = 'flex'; } catch (e) {}
     if (orderCard) orderCard.scrollTop = 0;
     if (orderModal) orderModal.scrollTop = 0;
     document.body.style.overflow = 'hidden';

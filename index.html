@@ -3,6 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>
+/* Deep-link guard (Facebook in-app browser): capture ?order= immediately, even if
+   external app.js is cached/delayed or Facebook's link shim passes the target
+   URL inside the u= parameter. app.js reads window.__sawaOrderId. */
+(function(){try{
+  function dec(x){try{return decodeURIComponent(x);}catch(e){return x;}}
+  var s=window.location.search||'', id='';
+  var m=s.match(/[?&](?:order|product|p)=([^&#]+)/);
+  if(m){ id=dec(m[1]); }
+  if(!id){
+    var u=s.match(/[?&]u=([^&#]+)/);
+    if(u){
+      var target=dec(u[1]), m2=null;
+      m2=target.match(/[?&](?:order|product|p)=([^&#]+)/);
+      if(!m2){ var hm=target.match(/#(?:product-|order-)?([^&#]+)$/); if(hm) m2=hm; }
+      if(m2){ id=dec(m2[1]); }
+      if(id && target.indexOf(window.location.origin||'')===0){
+        try{ window.history.replaceState(null,'',target); }catch(e2){}
+      }
+    }
+  }
+  if(!id && window.location.hash){
+    var h=window.location.hash.replace(/^#/,'').replace(/^(product-|order-)/,'');
+    if(h && h.indexOf('=')===-1) id=dec(h);
+  }
+  if(id){
+    window.__sawaOrderId=id;
+    try{ window.sessionStorage.setItem('sawa9ly_order_id', id); }catch(e3){}
+  }
+}catch(e4){}})();
+</script>
 <title>Sawa9ly DZ — منتجات Sawa9ly | التوصيل يستثني الولايات 50 و54 و56 · الدفع عند الاستلام</title>
 <meta name="description" content="منتجات Sawa9ly المختارة — التوصيل يستثني الولايات 50 و54 و56 · الدفع عند الاستلام، العمولة باينة على كل منتج (الأصل +500 دج).">
 <link rel="canonical" href="https://kban6780-jpg.github.io/sawa9ly-dz-landing-sawa9ly/">
@@ -1266,6 +1297,6 @@
 </section>
 
 <script src="supabase-config.js?v=2"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
