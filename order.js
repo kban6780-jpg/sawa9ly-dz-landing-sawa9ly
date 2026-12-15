@@ -163,8 +163,8 @@
       'الهاتف: ' + phone,
       'الولاية: ' + wilaya,
       'البلدية: ' + commune,
-      'المنتج: ' + product.name + ' × ' + singleQty + ' = ' + totalText + ' (قبل العمولة ' + fmtNum(product.beforeNum) + ' + عمولة ' + product.commission + ')',
-      'المجموع (بعد العمولة): ' + totalText
+      'المنتج: ' + product.name + ' × ' + singleQty + ' = ' + totalText,
+      'المجموع: ' + totalText
     ];
     var waUrl = waOrderUrl(waLines);
     order.wa_url = waUrl;
