@@ -26,12 +26,9 @@
     var closeBtn = document.getElementById('iab-close');
     var PAGE = window.location.href.split('#')[0]; // keep ?order= deep link
     if (openBtn) openBtn.addEventListener('click', function () {
-      var isAndroid = /android/i.test(navigator.userAgent || '');
-      if (isAndroid) {
-        window.location.href = 'intent://kban6780-jpg.github.io/sawa9ly-dz-landing/#Intent;scheme=https;package=com.android.chrome;end';
-      } else {
-        window.open(PAGE, '_blank', 'noopener');
-      }
+      // v31 (15 Dec 2026): same-tab only. The old external-app intent
+      // and new-tab open caused about:blank bounce in FB in-app browser.
+      window.location.href = PAGE;
     });
     if (copyBtn) copyBtn.addEventListener('click', function () {
       function done() { copyBtn.textContent = 'تم النسخ ✓'; setTimeout(function () { copyBtn.textContent = 'نسخ الرابط'; }, 2000); }
