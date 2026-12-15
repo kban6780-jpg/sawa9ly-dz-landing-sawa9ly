@@ -598,6 +598,7 @@
       var pid = btn ? String(btn.dataset.productId || '') : '';
       if (pid === '6734') return 300;
       if (pid === '6731') return 450;
+      if (pid === '3311') return 200;
     }
     return 500;
   }
