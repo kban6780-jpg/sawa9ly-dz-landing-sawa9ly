@@ -3,6 +3,7 @@
    wilaya->commune options, validation, Supabase public.orders insert exactly
    as catalogue app.js, and WhatsApp fallback on the success screen. */
 (function () {
+  var ORDER_SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
   var form = document.getElementById('order-form');
   if (!form) return;
   var nameEl = document.getElementById('order-name');
@@ -60,7 +61,7 @@
     if (COMMUNE_MAP || communeLoading) return;
     communeLoading = true;
     var s = document.createElement('script');
-    s.src = '../../communes.js?v=1';
+    s.src = ORDER_SCRIPT_SRC ? new URL('communes.js?v=2', ORDER_SCRIPT_SRC).href : '../../communes.js?v=2';
     s.onload = function () { COMMUNE_MAP = window.COMMUNE_MAP || null; communeLoading = false; updateCommuneOptions(); };
     s.onerror = function () { communeLoading = false; };
     (document.head || document.documentElement).appendChild(s);
